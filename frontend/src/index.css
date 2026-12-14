@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-heading: "Plus Jakarta Sans", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --color-villa-bg: #FFFDF5;
+  --color-villa-surface: #FFFFFF;
+  --color-villa-subtle: #FEFCE8;
+  --color-villa-border: #E9D5D9;
+  --color-villa-ink: #2A0A12;
+  --color-villa-muted: #6B3A45;
+
+  --color-maroon-600: #7A1C2E;
+  --color-maroon-700: #5B1220;
+  --color-maroon-50: #FDF2F4;
+
+  --color-saffron-600: #CA8A04;
+  --color-saffron-100: #FEF9C3;
+  --color-saffron-900: #713F12;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-villa-bg);
+    color: var(--color-villa-ink);
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-heading);
+  }
+}

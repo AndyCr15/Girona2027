@@ -1,0 +1,7 @@
+node_modules/
+frontend/dist/
+api/config.php
+.env
+.env.*
+.DS_Store
+Thumbs.db

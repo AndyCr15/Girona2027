@@ -1,0 +1,89 @@
+name: Build and Deploy to cPanel
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install & build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Stage deploy files & generate api/config.php
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          INVITE_CODE: ${{ secrets.INVITE_CODE }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_SECURE: ${{ secrets.SMTP_SECURE }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+          SMTP_FROM_NAME: ${{ secrets.SMTP_FROM_NAME }}
+          FLIGHT_PROVIDER: ${{ secrets.FLIGHT_PROVIDER }}
+          FLIGHT_API_KEY: ${{ secrets.FLIGHT_API_KEY }}
+        run: |
+          mkdir -p _deploy/api
+          cp -r frontend/dist/* _deploy/
+          cp -r api/* _deploy/api/
+          rm -f _deploy/api/config.example.php
+          node -e "
+            const fs = require('fs');
+            const q = (s) => \"'\" + String(s ?? '').replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"\\\\'\") + \"'\";
+            const port = Number(process.env.SMTP_PORT || 465) || 465;
+            const php = [
+              '<?php',
+              'return [',
+              \"    'trip_start' => '2027-08-04',\",
+              \"    'trip_end'   => '2027-09-01',\",
+              '    \\'db_host\\' => ' + q(process.env.DB_HOST || 'localhost') + ',',
+              '    \\'db_name\\' => ' + q(process.env.DB_NAME) + ',',
+              '    \\'db_user\\' => ' + q(process.env.DB_USER) + ',',
+              '    \\'db_pass\\' => ' + q(process.env.DB_PASS) + ',',
+              '    \\'admin_email\\' => ' + q(process.env.ADMIN_EMAIL) + ',',
+              '    \\'invite_code\\' => ' + q(process.env.INVITE_CODE) + ',',
+              '    \\'google_client_id\\' => ' + q(process.env.GOOGLE_CLIENT_ID) + ',',
+              '    \\'smtp_host\\' => ' + q(process.env.SMTP_HOST) + ',',
+              '    \\'smtp_port\\' => ' + port + ',',
+              '    \\'smtp_secure\\' => ' + q(process.env.SMTP_SECURE || 'ssl') + ',',
+              '    \\'smtp_user\\' => ' + q(process.env.SMTP_USER) + ',',
+              '    \\'smtp_pass\\' => ' + q(process.env.SMTP_PASS) + ',',
+              '    \\'smtp_from\\' => ' + q(process.env.SMTP_FROM) + ',',
+              '    \\'smtp_from_name\\' => ' + q(process.env.SMTP_FROM_NAME || 'Girona 2027') + ',',
+              '    \\'flight_provider\\' => ' + q(process.env.FLIGHT_PROVIDER || 'aerodatabox') + ',',
+              '    \\'flight_api_key\\' => ' + q(process.env.FLIGHT_API_KEY) + ',',
+              '];',
+              ''
+            ].join('\n');
+            fs.writeFileSync('_deploy/api/config.php', php);
+          "
+
+      - name: Deploy via FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: ${{ secrets.FTP_SERVER_DIR }}
+          local-dir: ./_deploy/
